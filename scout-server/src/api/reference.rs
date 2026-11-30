@@ -25,7 +25,10 @@ pub(crate) async fn named_items() -> Result<HashSet<i64>> {
     use sqlx::ConnectOptions;
     use sqlx::sqlite::SqliteConnectOptions;
 
-    let path = std::env::temp_dir().join(format!("scout-reference-{}.db", std::process::id()));
+    // One file per call: tests (and the upload check) may run side by side.
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!("scout-reference-{}-{n}.db", std::process::id()));
     let mut file = std::fs::File::create(&path).with_context(|| format!("{}", path.display()))?;
     std::io::copy(&mut flate2::read::GzDecoder::new(PACKAGE), &mut file)
         .context("paquet de référence illisible")?;

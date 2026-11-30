@@ -5,23 +5,27 @@ use std::fmt::Write;
 use std::sync::Arc;
 use std::time::Instant;
 
+use axum::extract::DefaultBodyLimit;
 use axum::extract::{Path, Query, Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tower_http::compression::CompressionLayer;
 use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
+use tower_http::decompression::RequestDecompressionLayer;
 
 use crate::collector::{self, STOP_RAW_BYTES};
 use crate::db::{Db, PriceRow};
 use crate::gamedata::GameStore;
+use crate::loot::{Loot, MAX_BODY};
 use crate::storage::Storage;
 
 mod access;
+mod loot;
 pub(crate) mod reference;
 mod sales;
 
@@ -49,10 +53,23 @@ pub struct Api {
     pub by_hour: Limiter,
     /// Addresses never limited (`SCOUT_TRUSTED_IPS`: the administrator's own, for tests).
     pub trusted: Vec<String>,
+    /// Loot sent by the players (`loot.db`).
+    pub loot: Arc<Loot>,
+    /// Per address: uploads and deletions of loot, on top of the two above.
+    pub loot_limit: Limiter,
 }
 
 pub fn router(api: Arc<Api>) -> Router {
+    // Uploads and deletions: gzip bodies accepted, own size limit and own (slower) rate.
+    let loot_write = Router::new()
+        .route("/loot", post(loot::post))
+        .route("/loot/{install}", delete(loot::delete))
+        .layer(RequestDecompressionLayer::new().gzip(true))
+        .layer(DefaultBodyLimit::max(MAX_BODY))
+        .layer(middleware::from_fn_with_state(api.clone(), loot::limit));
     let v1 = Router::new()
+        .merge(loot_write)
+        .route("/loot/observed", get(loot::observed))
         .route("/regions", get(regions))
         .route("/gamedata/latest", get(gamedata_latest))
         .route("/gamedata/{format}/{updated}", get(gamedata_package))

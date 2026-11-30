@@ -141,6 +141,9 @@ Route **`https://scout.arthurdevtest.duckdns.org`** (Traefik, `[web] host = "sco
 | GET | `/v1/gamedata/{format}/{updated}` | le paquet (`application/gzip`, pas recompressé) ; 404 s'il n'est plus le dernier |
 | GET | `/v1/reference/latest?format=<REFERENCE_FORMAT>` | JSON `ReferenceManifest` : `format`, `updated` (= version), `bytes` ; 404 si le format diffère |
 | GET | `/v1/reference/{format}/{updated}` | le paquet butin + marchands (`application/gzip`) ; 404 si ce n'est pas la version servie |
+| POST | `/v1/loot` | JSON (gzip accepté) : contribution de butin d'une installation, voir 3.4 bis ; 200 `{npcs, items, dropped}` |
+| DELETE | `/v1/loot/{install}` | supprime la contribution ; 204 |
+| GET | `/v1/loot/observed` | CSV `npc_id,kind,item_id,drops,quantity,kills,skins,contributors` : les sommes seulement ; `X-Scout-Updated` |
 
 - **Pages** (`api.rs`, `db/prices.rs`) : ~200 000 lignes au plus (environ un jour d'une grosse maison), toujours
   des instantanés entiers. En-têtes `X-Scout-Until` (le `since` de la page suivante) et `X-Scout-More: 1` s'il
@@ -157,6 +160,36 @@ Route **`https://scout.arthurdevtest.duckdns.org`** (Traefik, `[web] host = "sco
   objet). IP = dernière entrée de `X-Forwarded-For` (celle qu'ajoute Traefik).
 - Le service ne journalise pas les requêtes et n'écrit aucune IP ; **Traefik, lui, a ses journaux d'accès
   activés** (`--accesslog=true` dans `homelab-core`) : `/privacy` le dit.
+
+### 3.4 bis Butin partagé (`loot.rs`, `loot/`, `api/loot.rs`)
+
+Chaque installation envoie ses totaux de butin observé (anonyme : un UUID aléatoire, aucune IP ni compte). Le
+serveur les agrège et ne publie que les sommes (jamais dans le paquet de référence).
+
+- **Envoi** `POST /v1/loot` : `{"install": uuid minuscule, "npcs": [{npc_id, kills, skins}], "items": [{npc_id, kind
+  ("loot" | "skin"), item_id, drops, quantity}]}`. Remplace **toute** la contribution de `install` (idempotent).
+  400 JSON invalide ou identifiant qui n'est pas un UUID (36 car., hex minuscule, tirets en 8-13-18-23) ; 413 corps
+  décompressé > 8 Mo (`MAX_BODY`) ; 422 plus de 20 000 PNJ, 200 000 lignes d'objets ou 5 000 000 de kills au total.
+  Corps `Content-Encoding: gzip` accepté. `DELETE /v1/loot/{install}` : 204 même si rien n'existait.
+- **Limite de débit** en plus du `guard` : `Limiter` à part, rafale 3, 6 par heure et par IP, POST et DELETE
+  seulement ; adresses de confiance exemptées ; 429 au-delà.
+- **Validation** (`loot/check.rs`, fonction pure) : une ligne fautive est écartée (comptée dans `dropped`), pas
+  l'envoi. Écartées : `kind` inconnu ; `npc_id` hors 1..=10 000 000 ; objet sans ligne PNJ ; `kills` hors
+  1..=100 000 ou `skins` > `kills` (la ligne PNJ et ses objets) ; `drops` = 0 ou > `kills` (loot) / `skins`
+  (skin) ; `quantity` < `drops` ou > `drops` × 1000 ; `item_id` inconnu. **Doublons : la dernière ligne gagne**
+  (la remplacée compte dans `dropped`). Objets connus = ceux du dernier paquet de données du jeu ∪ ceux du paquet
+  de référence, gardés en mémoire et relus quand le paquet change. Les PNJ ne sont pas dans les données du jeu :
+  seule la borne sur `npc_id` les contrôle.
+- **Base** `data/loot.db` (une seule pour toutes les régions) : `loot_contributors(install, updated_at)`,
+  `loot_contrib_npcs(install, npc_id, kills, skins)`, `loot_contrib(install, npc_id, kind, item_id, drops,
+  quantity)`, `WITHOUT ROWID`. Remplacement en une transaction. Rien d'autre n'est gardé.
+- **Agrégat** (`loot/aggregate.rs`) : au démarrage puis toutes les 10 min si un envoi ou une suppression a eu lieu.
+  Pour chaque ligne (PNJ, kind, objet) où un contributeur a ≥ 30 kills (skins) et les autres ≥ 100, p = taux des
+  autres (borné à 0,001..0,999), z = |drops − p·kills| / √(kills·p·(1−p)) ; aberrante si z > 6 (y compris les
+  objets que le contributeur n'a jamais eus). Contributeur écarté en entier s'il a ≥ 3 lignes aberrantes
+  faisant ≥ 20 % de ses lignes testées. Puis somme sur les autres ; une ligne n'est publiée que si le PNJ a ≥ 20
+  kills retenus (20 skins pour `skin`). `kills`/`skins` = totaux du PNJ sur les contributeurs retenus,
+  `contributors` = ceux qui l'ont tué. Résultat en CSV en mémoire, trié par `npc_id, kind, item_id`.
 
 ### 3.5 Module homelab (`~/dev/vps/modules/scout/`)
 

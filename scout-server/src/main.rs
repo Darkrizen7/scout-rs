@@ -22,6 +22,7 @@ mod blizzard;
 mod collector;
 mod db;
 mod gamedata;
+mod loot;
 #[cfg(test)]
 mod peak;
 mod sales;
@@ -38,6 +39,10 @@ use storage::Storage;
 const PER_MINUTE: u32 = 50;
 /// Requests per address per hour (a first sync takes about ten: see docs/serveur.md).
 const PER_HOUR: u32 = 150;
+
+/// Loot uploads and deletions per address: a burst, then this many per hour.
+const LOOT_BURST: u32 = 3;
+const LOOT_PER_HOUR: u32 = 6;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -97,12 +102,17 @@ async fn main() -> Result<()> {
     let dbs = regions.values().map(|r| r.db.clone()).collect();
     tokio::spawn(gamedata.clone().run(dbs, gamedata_every));
 
+    let loot = Arc::new(loot::Loot::open(&data_dir).await?);
+    tokio::spawn(loot.clone().run());
+
     let app = api::router(Arc::new(Api {
         regions,
         gamedata,
         by_minute: Limiter::new(PER_MINUTE, PER_MINUTE * 60),
         by_hour: Limiter::new(PER_HOUR, PER_HOUR),
         trusted: trusted_ips(&env_or("SCOUT_TRUSTED_IPS", "")),
+        loot,
+        loot_limit: Limiter::new(LOOT_BURST, LOOT_PER_HOUR),
     }));
     let listen = env_or("SCOUT_LISTEN", "0.0.0.0:3000");
     let listener = tokio::net::TcpListener::bind(&listen)

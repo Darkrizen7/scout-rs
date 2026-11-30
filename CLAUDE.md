@@ -66,6 +66,7 @@ l'HdV dans le temps, tous les objets du jeu, toutes les recettes, butin par zone
   Le paquet de butin et marchands du serveur a son propre format, `REFERENCE_FORMAT` (`scout-core/src/reference.rs`).
 - Le paquet de référence du serveur (`scout-server/data/reference.db.gz`) n'a **jamais** de données personnelles :
   ni prix, ni favoris, ni butin enregistré (seulement `drop_*`, `vendor_prices` et les noms et catégories d'objets de `items`, `scout-db/src/reference.rs`).
+  Le butin partagé par les joueurs (`/v1/loot`, `scout-server/src/loot.rs`) n'est publié qu'agrégé (`/v1/loot/observed`), jamais dans ce paquet.
   Le binaire n'embarque aucune donnée : premier lancement = tout vient du serveur.
 - Une nouvelle source de données se cite dans `scout-core/src/credits.rs` (`SOURCES`, affichée par la page `/thanks` du serveur, ouverte depuis les réglages).
 
