@@ -8,6 +8,9 @@
       "Write(~/.local/share/scout-rs/**)",
       "Edit(~/.config/scout-rs/**)",
       "Write(~/.config/scout-rs/**)"
+    ],
+    "allow": [
+      "Bash(pman *)"
     ]
   }
 }
