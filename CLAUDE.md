@@ -64,8 +64,9 @@ l'HdV dans le temps, tous les objets du jeu, toutes les recettes, butin par zone
   - Relecture : relancer clippy et les tests, plus le test de plantage `target/debug` si l'UI a changé.
     Haiku décroche vite sur egui : préférer Sonnet pour l'UI.
   - PR : corps = résumé, comment tester, `pman : APP-31 (<lien du ticket>)` ; relecture tracée en `gh pr comment`
-    (GitHub refuse l'approbation de sa propre PR : ce commentaire en tient lieu). Fusion par Claude (« Commits »),
-    message `Fusion de la PR #N : <titre>`.
+    (GitHub refuse l'approbation de sa propre PR : ce commentaire en tient lieu). Avant la fusion, attendre la CI
+    (`.github/workflows/ci.yml` : fmt, clippy `-D warnings`, tests) avec `gh pr checks --watch` ; rouge = corriger
+    sur la branche, jamais fusionner. Fusion par Claude (« Commits »), message `Fusion de la PR #N : <titre>`.
   - L'agent `dev` est générique lui aussi (installé par `pman init`) : il lit ses vérifications et ses interdits
     dans ce fichier (« Commandes », « Données », « Architecture »).
 - Statuts fixes ; labels et champs `AI …` par projet (`pman project show APP`, `project setup-agent APP`).
