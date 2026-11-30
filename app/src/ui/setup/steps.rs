@@ -8,7 +8,7 @@ use scout_worker::{Command, Task, WorkerHandle};
 
 use super::Setup;
 use crate::state::State;
-use crate::ui::settings::price_server;
+use crate::ui::settings::{loot_share, price_server};
 use crate::ui::{theme, widgets};
 
 impl Setup {
@@ -158,8 +158,10 @@ pub(super) fn prices(ui: &mut egui::Ui, state: &State, worker: &WorkerHandle) {
     }
 }
 
-pub(super) fn done(ui: &mut egui::Ui) {
+pub(super) fn done(ui: &mut egui::Ui, state: &State, worker: &WorkerHandle) {
     ui.label("Tout est prêt.");
     ui.add_space(4.0);
     ui.label("Si le jeu est lancé, tape /reload (ou relance-le) pour charger l'addon et ses prix.");
+    ui.add_space(10.0);
+    loot_share::ui(ui, state, worker, false);
 }

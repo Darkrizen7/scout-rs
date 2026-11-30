@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
+use scout_core::drops::{CommunityRow, LootUpload, parse_community_csv};
 use scout_core::reference::ReferenceManifest;
 use scout_core::sales::{SalesAnswer, SalesDay};
 use scout_core::scout_api::{AuctionHouse, PriceLine, ServerHouse};
@@ -143,6 +144,39 @@ pub fn history(
         house.id
     );
     read_csv(&url)
+}
+
+/// Sends the user's loot totals (anonymous, ids only); they replace the previous contribution of `upload.install`.
+pub fn upload_loot(server: &str, upload: &LootUpload) -> Result<()> {
+    let body = serde_json::to_string(upload).context("butin à envoyer")?;
+    checked(
+        agent()
+            .post(&format!("{}/v1/loot", base(server)))
+            .header("content-type", "application/json")
+            .send(body),
+    )?;
+    Ok(())
+}
+
+/// Removes the contribution of an installation from the server (also fine when there was none).
+pub fn delete_loot(server: &str, install: &str) -> Result<()> {
+    checked(
+        agent()
+            .delete(&format!("{}/v1/loot/{install}", base(server)))
+            .call(),
+    )?;
+    Ok(())
+}
+
+/// The totals of every player's loot (one line per monster and item).
+pub fn community_loot(server: &str) -> Result<Vec<CommunityRow>> {
+    let body = get(&format!("{}/v1/loot/observed", base(server)))?
+        .body_mut()
+        .with_config()
+        .limit(MAX_BYTES)
+        .read_to_string()
+        .context("butin des joueurs")?;
+    parse_community_csv(&body).map_err(anyhow::Error::msg)
 }
 
 fn base(server: &str) -> &str {

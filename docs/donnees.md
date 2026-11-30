@@ -5,7 +5,7 @@
   vrai par défaut : masque les objets inutilisables : « Deprecated / Unused / [INUTILISÉ] / périmé / [PH] / OLD /
   Monster - / DNT » et les objets de test (mot entier « Test » / « Testing »), `gamedata::is_obsolete` ;
   `last_import` = date du dernier import Scout réussi ; `addon_history_day` = jour local (`AAAA-MM-JJ`) de la dernière
-  écriture réussie de `History.lua` dans l'addon (au plus une par jour et par maison) ; `addon_history_house` = (région, maison) de ce fichier ; `setup_done` = assistant de premier lancement
+  écriture réussie de `History.lua` dans l'addon (au plus une par jour et par maison) ; `addon_history_house` = (région, maison) de ce fichier ; `share_loot` = partage du butin avec le serveur (vrai par défaut), `loot_install` = identifiant aléatoire (UUID v4) de cette installation, tiré au premier envoi, `loot_shared` = empreinte du dernier envoi accepté (même contenu : pas de renvoi) ; `setup_done` = assistant de premier lancement
   terminé (absent d'une ancienne config : vrai, pas d'assistant ; pas de fichier : faux, l'assistant s'ouvre) ; `[price_server]` : `url` du serveur de prix (défaut
   `scout_api::DEFAULT_SERVER`), `region` (eu, us, kr, tw) et `house` = hôtel des ventes affiché partout, `last_sync` = date
   des derniers prix téléchargés) ; `[profession_skills]` : compétence du personnage par métier (clé = id du métier
@@ -34,6 +34,7 @@
     zone du PNJ : lien avec la carte du jeu (les noms de zone de Forever Guide et du client diffèrent parfois).
   - Butin réel de Scout (remplacé à chaque import : l'addon garde des totaux) : `loot_npcs (npc_id, name, zone,
     kills, skins)`, `loot_observed (npc_id, kind, item_id, drops, quantity)`, `kind` ∈ `loot | skin`.
+  - Butin des autres joueurs (remplacé à chaque téléchargement ; public, jamais dans le paquet de référence) : `loot_community (npc_id, kind, item_id, drops, quantity, kills, skins, contributors)`, clé `(npc_id, kind, item_id)`.
   - Données du jeu `game_*` (remplacées en bloc) : `game_meta` (`build`, `updated` = version du paquet du serveur, `format`, `complete` : 0 si Wowhead a refusé des requêtes au serveur), `game_items`,
     `game_categories`, `game_professions`, `game_recipes`, `game_reagents`, `game_recipe_items`, `game_maps`, `game_zone_factions` (nom de zone → 2 Alliance / 4 Horde),
     `game_item_stats` (caractéristiques des armes et armures, format 7 : emplacement, armure, dégâts min / max, délai en ms, `stats` = `stat:valeur` séparés par des virgules ; chargée en mémoire avec les autres, hors paquet de référence)

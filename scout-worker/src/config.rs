@@ -43,6 +43,15 @@ pub struct Config {
     /// a missing file means a first launch (`Config::default()`).
     #[serde(default = "yes")]
     pub setup_done: bool,
+    /// Share the loot Scout recorded (anonymous totals) with the server, after each import.
+    #[serde(default = "yes")]
+    pub share_loot: bool,
+    /// Random id (UUID v4) of this installation on the server, drawn at the first upload.
+    #[serde(default)]
+    pub loot_install: Option<String>,
+    /// Fingerprint of the last loot the server accepted; the same content is not sent twice.
+    #[serde(default)]
+    pub loot_shared: Option<String>,
 }
 
 /// Where the Blizzard prices come from; nothing is synced without a house.
@@ -109,6 +118,9 @@ impl Default for Config {
             addon_history_day: None,
             addon_history_house: None,
             setup_done: false,
+            share_loot: true,
+            loot_install: None,
+            loot_shared: None,
         }
     }
 }
@@ -205,6 +217,13 @@ mod tests {
         let old: Config = toml::from_str("").unwrap();
         assert!(old.setup_done);
         assert!(!Config::default().setup_done);
+    }
+
+    #[test]
+    fn loot_sharing_is_on_by_default_and_old_files_load() {
+        let old: Config = toml::from_str("").unwrap();
+        assert!(old.share_loot && Config::default().share_loot);
+        assert_eq!((old.loot_install, old.loot_shared), (None, None));
     }
 
     #[test]

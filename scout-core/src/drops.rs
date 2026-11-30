@@ -303,13 +303,20 @@ pub fn format_percent(p: f64) -> String {
 }
 
 mod records;
+mod share;
 mod sort;
 mod zone;
 pub use records::{BaseRow, ObservedLoot, ObservedRow};
+pub use share::{
+    COMMUNITY_MIN_KILLS, COMMUNITY_TRUSTED_KILLS, Community, CommunityRow, LootUpload, UploadItem,
+    UploadNpc, parse_community_csv,
+};
 pub use sort::{DropColumn, compare};
 pub use zone::{
     NpcDrop, Zone, ZoneDropRow, ZoneLoot, ZoneNpc, ZoneNpcLevel, ZoneNpcRow, ZoneObservedRow, zones,
 };
 
+#[cfg(test)]
+mod community_tests;
 #[cfg(test)]
 mod tests;

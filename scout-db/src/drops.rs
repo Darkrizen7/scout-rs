@@ -1,6 +1,7 @@
 //! Where items come from: the reference loot (from the embedded reference database, now frozen) and the loot Scout
 //! recorded in game (replaced at each Scout import: the addon keeps running totals).
 
+mod share;
 mod zones;
 
 use anyhow::Result;
@@ -62,6 +63,18 @@ CREATE TABLE IF NOT EXISTS loot_observed (
     PRIMARY KEY (npc_id, kind, item_id)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS loot_observed_item ON loot_observed (item_id);
+-- Totals of the other players, downloaded from the server (public, but never in a reference package).
+CREATE TABLE IF NOT EXISTS loot_community (
+    npc_id       INTEGER NOT NULL,
+    kind         TEXT    NOT NULL,  -- loot, skin
+    item_id      INTEGER NOT NULL,
+    drops        INTEGER NOT NULL,
+    quantity     INTEGER NOT NULL,
+    kills        INTEGER NOT NULL,  -- corpses of the monster looted by the contributors
+    skins        INTEGER NOT NULL,
+    contributors INTEGER NOT NULL,
+    PRIMARY KEY (npc_id, kind, item_id)
+) WITHOUT ROWID;
 ";
 
 const BASE_QUERY: &str = "

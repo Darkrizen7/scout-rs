@@ -19,15 +19,24 @@ pub const DEFAULT_SERVER: &str = "https://scout.arthurdevtest.duckdns.org";
 /// Latest prices and item histories are downloaded again once they are this old.
 pub const REFRESH_SECS: i64 = 3600;
 
+/// The public page of the server that says what is kept (`/privacy`), linked from the loot sharing setting.
+pub fn privacy_url(server: &str) -> String {
+    format!("{}/privacy", server_base(server))
+}
+
 /// The public page of the server that thanks the data sources (`/thanks`), opened from the settings.
 pub fn thanks_url(server: &str) -> String {
+    format!("{}/thanks", server_base(server))
+}
+
+/// The server address without spaces or trailing slash (the default one when empty).
+fn server_base(server: &str) -> &str {
     let server = server.trim().trim_end_matches('/');
-    let server = if server.is_empty() {
+    if server.is_empty() {
         DEFAULT_SERVER
     } else {
         server
-    };
-    format!("{server}/thanks")
+    }
 }
 
 /// Battle.net regions the server may record (it lists those where Forever has auction houses).
@@ -333,5 +342,10 @@ mod tests {
             "http://localhost:3000/thanks"
         );
         assert_eq!(thanks_url(" "), format!("{DEFAULT_SERVER}/thanks"));
+        assert_eq!(
+            privacy_url(" http://localhost:3000/ "),
+            "http://localhost:3000/privacy"
+        );
+        assert_eq!(privacy_url(""), format!("{DEFAULT_SERVER}/privacy"));
     }
 }

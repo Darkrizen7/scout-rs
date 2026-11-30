@@ -5,7 +5,7 @@ use anyhow::Result;
 
 use crate::Db;
 use scout_core::drops::{
-    self, Zone, ZoneDropRow, ZoneLoot, ZoneNpcLevel, ZoneNpcRow, ZoneObservedRow,
+    self, CommunityRow, Zone, ZoneDropRow, ZoneLoot, ZoneNpcLevel, ZoneNpcRow, ZoneObservedRow,
 };
 
 /// Every monster with its zone: Forever Guide's, then those only Scout knows.
@@ -36,6 +36,13 @@ const OBSERVED_QUERY: &str = "
 SELECT o.npc_id, o.kind, o.item_id, o.drops, o.quantity
 FROM loot_observed o JOIN loot_npcs l ON l.npc_id = o.npc_id
 LEFT JOIN drop_npcs n ON n.npc_id = o.npc_id
+WHERE COALESCE(n.dungeon, n.zone, l.zone) = ?";
+
+const COMMUNITY_QUERY: &str = "
+SELECT c.npc_id, c.kind, c.item_id, c.drops, c.quantity, c.kills, c.skins, c.contributors
+FROM loot_community c
+LEFT JOIN loot_npcs l ON l.npc_id = c.npc_id
+LEFT JOIN drop_npcs n ON n.npc_id = c.npc_id
 WHERE COALESCE(n.dungeon, n.zone, l.zone) = ?";
 
 impl Db {
@@ -76,6 +83,16 @@ impl Db {
             .bind(zone)
             .fetch_all(&self.pool)
             .await?;
-        Ok(ZoneLoot::new(zone.to_owned(), npcs, drops, observed))
+        let community: Vec<CommunityRow> = sqlx::query_as(COMMUNITY_QUERY)
+            .bind(zone)
+            .fetch_all(&self.pool)
+            .await?;
+        Ok(ZoneLoot::new(
+            zone.to_owned(),
+            npcs,
+            drops,
+            observed,
+            community,
+        ))
     }
 }

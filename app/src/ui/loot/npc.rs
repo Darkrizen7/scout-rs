@@ -6,7 +6,7 @@ use super::{VALUE_HINT, unit_value};
 use crate::state::State;
 use crate::ui::theme::Palette;
 use crate::ui::{coins, fonts, widgets};
-use scout_core::drops::{DropKind, ZoneNpc};
+use scout_core::drops::{DropKind, NpcDrop, ZoneNpc, format_percent};
 use scout_core::gamedata::GameData;
 use scout_core::map;
 use scout_core::pricing::{LootPricing, LootValue};
@@ -61,7 +61,7 @@ pub fn show(
                 ui.label(fonts::bold(format!("{title} ({})", drops.len())));
                 let observed = kind != DropKind::Pickpocket;
                 egui::Grid::new(("npc-loot", kind))
-                    .num_columns(if observed { 4 } else { 3 })
+                    .num_columns(if observed { 5 } else { 3 })
                     .spacing([14.0, 3.0])
                     .striped(true)
                     .show(ui, |ui| {
@@ -70,6 +70,7 @@ pub fn show(
                         }
                         if observed {
                             ui.label(RichText::new("Réel").color(palette.dim_text));
+                            ui.label(RichText::new("Joueurs").color(palette.dim_text));
                         }
                         ui.label(RichText::new("Prix unitaire").color(palette.dim_text));
                         ui.end_row();
@@ -90,6 +91,7 @@ pub fn show(
                             widgets::chance_label(ui, d.chance);
                             if observed {
                                 widgets::observed_label(ui, d.observed, palette);
+                                community_cell(ui, d);
                             }
                             price_cell(ui, unit_value(state, game, d.item_id));
                             ui.end_row();
@@ -99,6 +101,16 @@ pub fn show(
             }
         });
     clicked
+}
+
+/// The players' rate (shared through the server), empty under `COMMUNITY_MIN_KILLS` corpses.
+fn community_cell(ui: &mut egui::Ui, drop: &NpcDrop) {
+    let Some(c) = drop.community_shown() else {
+        ui.label("");
+        return;
+    };
+    ui.label(format_percent(c.rate()))
+        .on_hover_text(format!("{} kills, {} joueurs", c.total, c.contributors));
 }
 
 /// Unit price; when the auction price was set aside, the merchant's, then the auction price in grey.

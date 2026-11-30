@@ -3,7 +3,10 @@
 
 mod merge;
 
-use super::{DropKind, DropNpc, Observed, TRUSTED_KILLS};
+use super::{
+    COMMUNITY_MIN_KILLS, COMMUNITY_TRUSTED_KILLS, Community, CommunityRow, DropKind, DropNpc,
+    Observed, TRUSTED_KILLS,
+};
 
 /// A zone or dungeon with monsters whose loot is known.
 #[derive(Debug, Clone, PartialEq)]
@@ -119,26 +122,72 @@ pub struct NpcDrop {
     pub chance: Option<f64>,
     pub quest_only: bool,
     pub observed: Option<Observed>,
+    /// What the other players recorded (shared through the server).
+    pub community: Option<Community>,
+}
+
+/// Where the chance of a drop comes from.
+enum Source {
+    Community(Observed),
+    Own(Observed),
+    Reference(f64),
 }
 
 impl NpcDrop {
-    /// Chance used for estimates and sorting: the user's rate once trusted (or when it is all there is),
-    /// otherwise Forever Guide's.
-    pub fn best_chance(&self) -> Option<f64> {
-        match (self.observed, self.chance) {
-            (Some(o), _) if o.total >= TRUSTED_KILLS => Some(o.rate()),
-            (_, Some(c)) => Some(c),
-            (Some(o), None) => Some(o.rate()),
+    /// The community figures once there are enough corpses to show them.
+    pub fn community_shown(&self) -> Option<Community> {
+        self.community.filter(|c| c.total >= COMMUNITY_MIN_KILLS)
+    }
+
+    /// Order: the players' rate when solid (at least `COMMUNITY_TRUSTED_KILLS` corpses and no fewer than the
+    /// user's own), the user's own once trusted, Forever Guide's, then whichever observed rate has the
+    /// biggest sample (the user's own, or the players' from `COMMUNITY_MIN_KILLS` corpses).
+    fn source(&self) -> Option<Source> {
+        let community = self.community_shown();
+        let own = self.observed;
+        if let Some(c) = community
+            && c.total >= COMMUNITY_TRUSTED_KILLS
+            && own.is_none_or(|o| c.total >= o.total)
+        {
+            return Some(Source::Community(c.observed()));
+        }
+        if let Some(o) = own
+            && o.total >= TRUSTED_KILLS
+        {
+            return Some(Source::Own(o));
+        }
+        if let Some(c) = self.chance {
+            return Some(Source::Reference(c));
+        }
+        match (own, community) {
+            (Some(o), Some(c)) if c.total > o.total => Some(Source::Community(c.observed())),
+            (Some(o), _) => Some(Source::Own(o)),
+            (None, Some(c)) => Some(Source::Community(c.observed())),
             (None, None) => None,
         }
     }
 
-    /// Expected units per corpse: chance × average quantity seen (1 when never seen).
+    /// Chance used for estimates and sorting (see `source`).
+    pub fn best_chance(&self) -> Option<f64> {
+        Some(match self.source()? {
+            Source::Community(o) | Source::Own(o) => o.rate(),
+            Source::Reference(c) => c,
+        })
+    }
+
+    /// Expected units per corpse: chance × average quantity seen (1 when never seen). The quantity comes from
+    /// the source of the chance when it has drops, else from the other one.
     pub fn per_kill(&self) -> Option<f64> {
-        let quantity = match self.observed {
-            Some(o) if o.drops > 0 => o.average_quantity(),
-            _ => 1.0,
+        let chosen = match self.source()? {
+            Source::Community(o) | Source::Own(o) => Some(o),
+            Source::Reference(_) => None,
         };
+        let community = self.community_shown().map(|c| c.observed());
+        let quantity = [chosen, self.observed, community]
+            .into_iter()
+            .flatten()
+            .find(|o| o.drops > 0)
+            .map_or(1.0, |o| o.average_quantity());
         Some(self.best_chance()? / 100.0 * quantity)
     }
 }
@@ -189,6 +238,7 @@ impl ZoneLoot {
         npcs: Vec<ZoneNpcRow>,
         drops: Vec<ZoneDropRow>,
         observed: Vec<ZoneObservedRow>,
+        community: Vec<CommunityRow>,
     ) -> Self {
         let mut npcs: Vec<ZoneNpc> = npcs
             .into_iter()
@@ -236,6 +286,7 @@ impl ZoneLoot {
                     total,
                     quantity: 0,
                 }),
+                community: None,
             });
         }
         for o in observed {
@@ -270,6 +321,35 @@ impl ZoneLoot {
                     chance: None,
                     quest_only: false,
                     observed: Some(seen),
+                    community: None,
+                }),
+            }
+        }
+        for row in &community {
+            let kind = match row.kind.as_str() {
+                "loot" => DropKind::Npc,
+                "skin" => DropKind::Skinning,
+                _ => continue,
+            };
+            let Some(i) = find(&npcs, row.npc_id) else {
+                continue;
+            };
+            let npc = &mut npcs[i];
+            let shared = Some(Community::from(row));
+            match npc
+                .drops
+                .iter_mut()
+                .find(|d| d.kind == kind && d.item_id == row.item_id)
+            {
+                Some(d) => d.community = shared,
+                // Players got it where neither the reference nor the user know it.
+                None => npc.drops.push(NpcDrop {
+                    kind,
+                    item_id: row.item_id,
+                    chance: None,
+                    quest_only: false,
+                    observed: None,
+                    community: shared,
                 }),
             }
         }

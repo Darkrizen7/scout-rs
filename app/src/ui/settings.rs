@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use eframe::egui;
 
+pub mod loot_share;
 pub mod price_server;
 
 use crate::state::State;
@@ -54,6 +55,8 @@ impl Settings {
                 appearance(ui, state, worker);
                 section(ui, "Import", false);
                 import(ui, state, worker);
+                section(ui, "Butin partagé", false);
+                loot_share::ui(ui, state, worker, true);
                 section(ui, "Serveur de prix (Scout API)", false);
                 self.price_server.ui(ui, state, worker);
                 section(ui, "Données du jeu", false);

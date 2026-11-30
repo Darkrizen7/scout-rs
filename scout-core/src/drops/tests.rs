@@ -217,6 +217,7 @@ fn zone_merges_monsters_and_estimates_value() {
                 quantity: 4,
             },
         ],
+        vec![],
     );
     let names: Vec<String> = zone.npcs.iter().map(ZoneNpc::name).collect();
     assert_eq!(names, ["Hyène", "Zhévra"]);
@@ -276,6 +277,7 @@ fn merges_zones_and_rates_value_per_level() {
             chance: Some(50.0),
             quest_only: false,
             observed: None,
+            community: None,
         }],
     };
     let a = ZoneLoot {
