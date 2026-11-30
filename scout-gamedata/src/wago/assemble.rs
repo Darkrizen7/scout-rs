@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 mod maps;
+mod stats;
 
 use anyhow::{Context, Result};
 use csv::StringRecord;
@@ -83,7 +84,7 @@ pub fn assemble(tables: &HashMap<&str, Vec<u8>>) -> Result<Tables> {
         item.column("ClassID")?,
         item.column("SubclassID")?,
     );
-    let categories: HashMap<i64, (i64, i64)> = item
+    let item_category: HashMap<i64, (i64, i64)> = item
         .rows
         .iter()
         .map(|r| (int(r, id), (int(r, class), int(r, subclass))))
@@ -109,7 +110,7 @@ pub fn assemble(tables: &HashMap<&str, Vec<u8>>) -> Result<Tables> {
     let mut item_skill: HashMap<i64, (i64, i64)> = HashMap::new();
     for r in &sparse.rows {
         let item_id = int(r, id);
-        let category = categories.get(&item_id);
+        let category = item_category.get(&item_id);
         items.push(GameItem {
             id: item_id,
             name: text(r, name),
@@ -124,7 +125,7 @@ pub fn assemble(tables: &HashMap<&str, Vec<u8>>) -> Result<Tables> {
         });
         item_skill.insert(item_id, (int(r, req_skill), int(r, req_rank)));
     }
-    let unnamed_categories: HashMap<i64, (i64, i64)> = categories
+    let unnamed_categories: HashMap<i64, (i64, i64)> = item_category
         .iter()
         .filter(|(id, _)| !item_skill.contains_key(id))
         .map(|(&id, &category)| (id, category))
@@ -324,6 +325,7 @@ pub fn assemble(tables: &HashMap<&str, Vec<u8>>) -> Result<Tables> {
             }),
     );
 
+    let item_stats = stats::item_stats(&sparse, &item_category, &table)?;
     let maps = maps::maps(&table("UiMap")?, &table("UiMapAssignment")?)?;
     let factions = maps::factions(&table("AreaTable")?)?;
 
@@ -334,6 +336,7 @@ pub fn assemble(tables: &HashMap<&str, Vec<u8>>) -> Result<Tables> {
         categories,
         maps,
         factions,
+        item_stats,
         unnamed_categories,
     })
 }
@@ -357,9 +360,9 @@ mod tests {
         };
         put(
             "ItemSparse",
-            "ID,Display_lang,OverallQualityID,ItemLevel,RequiredLevel,RequiredSkill,RequiredSkillRank,BuyPrice,VendorStackCount,SellPrice\n\
-             2589,Etoffe de lin,1,5,0,0,0,55,1,13\n2996,Rouleau d'étoffe en lin,1,5,0,0,0,160,1,40\n\
-             9001,Bottes,2,20,15,0,0,900,1,180\n9002,Patron : bottes,2,20,0,2948,55,20,5,5\n",
+            "ID,Display_lang,OverallQualityID,ItemLevel,RequiredLevel,RequiredSkill,RequiredSkillRank,BuyPrice,VendorStackCount,SellPrice,ItemDelay,DmgVariance,InventoryType,StatModifier_bonusStat_0,StatPercentEditor_0,StatModifier_bonusStat_1,StatPercentEditor_1,StatModifier_bonusStat_2,StatPercentEditor_2,StatModifier_bonusStat_3,StatPercentEditor_3,StatModifier_bonusStat_4,StatPercentEditor_4,StatModifier_bonusStat_5,StatPercentEditor_5,StatModifier_bonusStat_6,StatPercentEditor_6,StatModifier_bonusStat_7,StatPercentEditor_7,StatModifier_bonusStat_8,StatPercentEditor_8,StatModifier_bonusStat_9,StatPercentEditor_9\n\
+             2589,Etoffe de lin,1,5,0,0,0,55,1,13,0,0,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0\n2996,Rouleau d'étoffe en lin,1,5,0,0,0,160,1,40,0,0,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0\n\
+             9001,Bottes,2,20,15,0,0,900,1,180,0,0,8,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0\n9002,Patron : bottes,2,20,0,2948,55,20,5,5,0,0,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0,-1,0\n",
         );
         put(
             "Item",
@@ -415,6 +418,36 @@ mod tests {
              0.55,0.09,0.89,0.86,-16000,-7466,-1000000,6933,8000,1000000,947\n\
              0,0,1,1,-16000,-1000,-1000000,8000,1000,1000000,1415\n\
              0,0,1,1,-11516.5,-1866.75,-1000000,-9716.5,833.25,1000000,1431\n",
+        );
+        // Equipment characteristics: the boots' stat columns, and the tables behind them (no rows).
+        let quality =
+            "ID,ItemLevel,Quality_0,Quality_1,Quality_2,Quality_3,Quality_4,Quality_5,Quality_6\n";
+        for name in [
+            "ItemDamageOneHand",
+            "ItemDamageTwoHand",
+            "ItemDamageRanged",
+            "ItemDamageWand",
+            "ItemDamageThrown",
+        ] {
+            put(name, quality);
+        }
+        let budget: Vec<String> = ["Epic", "Superior", "Good"]
+            .iter()
+            .flat_map(|q| (0..5).map(move |i| format!("{q}_{i}")))
+            .collect();
+        put("RandPropPoints", &format!("ID,{}\n", budget.join(",")));
+        put("ItemArmorTotal", "ID,ItemLevel,Cloth,Leather,Mail,Plate\n");
+        put(
+            "ArmorLocation",
+            "ID,Clothmodifier,Leathermodifier,Chainmodifier,Platemodifier\n",
+        );
+        put(
+            "ItemArmorQuality",
+            "ID,Qualitymod_0,Qualitymod_1,Qualitymod_2,Qualitymod_3,Qualitymod_4,Qualitymod_5,Qualitymod_6\n",
+        );
+        put(
+            "ItemArmorShield",
+            "ID,ItemLevel,Quality_0,Quality_1,Quality_2,Quality_3,Quality_4,Quality_5,Quality_6\n",
         );
         put(
             "AreaTable",

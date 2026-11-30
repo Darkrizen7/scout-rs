@@ -45,6 +45,13 @@ lu par Rust pour les chemins Unicode sous Windows). Ci-dessous, `lua x.lua a b` 
   `AreaTable` (faction des zones : `FactionGroupMask` 2 Alliance, 4 Horde, 0 contestée ; zones de premier niveau
   seulement, appariées par nom sans le suffixe « (nom anglais) ») + `UiMapAssignment` (rectangle monde `Region_0/1` min `x,y`, `Region_3/4` max, gardé seulement s'il couvre toute la
   carte : UiMin 0,0 / UiMax 1,1). Monde : `x` vers le nord, `y` vers l'ouest (`scout-core/src/map.rs`).
+  Caractéristiques de l'équipement (classes 2 et 4, `scout-gamedata/src/wago/assemble/stats.rs`, affichées dans la fiche objet) : le client ne stocke
+  que des ratios, l'outil calcule. Colonnes d'`ItemSparse` : `InventoryType`, `ItemDelay`, `DmgVariance`, `StatModifier_bonusStat_n`,
+  `StatPercentEditor_n` ; tables `RandPropPoints` (budget par niveau d'objet : stat = percent × budget / 10000, colonnes `Epic_k` / `Superior_k` / `Good_k` selon
+  la qualité et l'emplacement), `ItemDamageOneHand` / `TwoHand` / `Ranged` / `Wand` / `Thrown` (DPS par niveau et qualité ; min = floor(moy × (1 − var/2)),
+  max = floor(moy × (1 + var/2) + 0,5)), `ItemArmorTotal` × `ArmorLocation` × `ItemArmorQuality` (armure, arrondie), `ItemArmorShield` (boucliers). Non gérés : objets à suffixe
+  aléatoire (« de l'Ours »), variantes « Caster » des tables de dégâts, effets (Équipé / Utiliser), stats hors Force / Agilité / Endurance / Intelligence / Esprit /
+  puissance d'attaque / résistances.
   **`GAME_FORMAT`** (`scout-core/src/gamedata.rs`) est stocké avec la version : l'augmenter quand on garde de nouvelles colonnes ou
   tables : le serveur (redéployé) construit alors un paquet de ce format, et une appli ne prend que les paquets de
   son format (`/v1/gamedata/latest?format=`).

@@ -7,7 +7,7 @@ use crate::state::State;
 use scout_core::gamedata::GameData;
 use scout_core::time::format_datetime;
 
-use super::{drops, merchants};
+use super::{drops, merchants, stats};
 use crate::ui::chart;
 use crate::ui::theme;
 use crate::ui::widgets::{money_or_dash, quality_color, star_button};
@@ -98,6 +98,7 @@ impl Sheet {
                 }
             }
         });
+        stats::show(ui, game.item_stats.get(&id));
         ui.add_space(8.0);
 
         let recipes = [&game.made_by, &game.used_in, &game.teaches]
