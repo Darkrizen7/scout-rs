@@ -78,6 +78,9 @@ impl Db {
             .await?;
         sqlx::raw_sql(drops::SCHEMA).execute(&pool).await?;
         sqlx::raw_sql(game::maps::SCHEMA).execute(&pool).await?;
+        sqlx::raw_sql(game::item_stats::SCHEMA)
+            .execute(&pool)
+            .await?;
         sqlx::raw_sql(game::wowhead::SCHEMA).execute(&pool).await?;
         market::migrate::add_houses(&pool).await?;
         market::migrate::drop_addon_prices(&pool).await?;

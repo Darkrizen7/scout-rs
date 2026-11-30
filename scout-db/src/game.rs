@@ -1,5 +1,6 @@
 //! Game reference data in SQLite, replaced as a whole at each update, with the Forever build it comes from.
 
+pub(crate) mod item_stats;
 pub(crate) mod maps;
 pub(crate) mod wowhead;
 
@@ -208,6 +209,7 @@ impl Db {
         }
         maps::save(&mut tx, &data.maps).await?;
         maps::save_factions(&mut tx, &data.factions).await?;
+        item_stats::save(&mut tx, data.item_stats.values()).await?;
         tx.commit().await?;
         Ok(())
     }
@@ -305,6 +307,7 @@ impl Db {
                 .collect(),
             maps: self.load_maps().await?,
             factions: self.load_factions().await?,
+            item_stats: self.load_item_stats().await?,
             // Only needed while assembling: stored items already carry their category.
             unnamed_categories: HashMap::new(),
         };

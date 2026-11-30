@@ -6,6 +6,7 @@ mod merchants;
 mod rows;
 mod sheet;
 mod sidebar;
+mod stats;
 
 use std::collections::HashSet;
 use std::sync::Arc;

@@ -10,7 +10,7 @@ use serde::Deserialize;
 pub use assemble::assemble;
 
 /// Client tables the Objects, Recipes and Loot modules need.
-pub const TABLES: [&str; 14] = [
+pub const TABLES: [&str; 24] = [
     "ItemClass",
     "ItemSubClass",
     "ItemSparse",
@@ -25,6 +25,16 @@ pub const TABLES: [&str; 14] = [
     "UiMap",
     "UiMapAssignment",
     "AreaTable",
+    "RandPropPoints",
+    "ItemDamageOneHand",
+    "ItemDamageTwoHand",
+    "ItemDamageRanged",
+    "ItemDamageWand",
+    "ItemDamageThrown",
+    "ItemArmorTotal",
+    "ArmorLocation",
+    "ItemArmorQuality",
+    "ItemArmorShield",
 ];
 
 /// WoW Forever's product on wago.tools.

@@ -35,7 +35,8 @@
   - Butin réel de Scout (remplacé à chaque import : l'addon garde des totaux) : `loot_npcs (npc_id, name, zone,
     kills, skins)`, `loot_observed (npc_id, kind, item_id, drops, quantity)`, `kind` ∈ `loot | skin`.
   - Données du jeu `game_*` (remplacées en bloc) : `game_meta` (`build`, `updated` = version du paquet du serveur, `format`, `complete` : 0 si Wowhead a refusé des requêtes au serveur), `game_items`,
-    `game_categories`, `game_professions`, `game_recipes`, `game_reagents`, `game_recipe_items`, `game_maps`, `game_zone_factions` (nom de zone → 2 Alliance / 4 Horde)
+    `game_categories`, `game_professions`, `game_recipes`, `game_reagents`, `game_recipe_items`, `game_maps`, `game_zone_factions` (nom de zone → 2 Alliance / 4 Horde),
+    `game_item_stats` (caractéristiques des armes et armures, format 7 : emplacement, armure, dégâts min / max, délai en ms, `stats` = `stat:valeur` séparés par des virgules ; chargée en mémoire avec les autres, hors paquet de référence)
     (continents et zones : UiMap, rectangle en coordonnées monde).
   - `wowhead_items` (mêmes colonnes que `game_items`) : objets demandés à Wowhead par les anciennes versions de
     l'outil ; plus lue ni écrite par l'appli (le serveur les met dans son paquet), gardée parce que la base de

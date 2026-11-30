@@ -5,12 +5,13 @@
 
 use std::collections::HashMap;
 
+use crate::item_stats::ItemStats;
 use crate::map::{Faction, GameMap};
 
 /// Version of what is stored from the client tables: bumped when new columns are kept,
 /// so the next update downloads again even if the Forever build did not change.
-/// 2: merchant buy / sell prices. 3: item category names. 4: maps. 5: recipe items from Wowhead. 6: zone factions.
-pub const GAME_FORMAT: i64 = 6;
+/// 2: merchant buy / sell prices. 3: item category names. 4: maps. 5: recipe items from Wowhead. 6: zone factions. 7: equipment characteristics.
+pub const GAME_FORMAT: i64 = 7;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
@@ -86,6 +87,9 @@ pub struct Tables {
     pub maps: Vec<GameMap>,
     /// Zone name (`map::name_key`) → faction, for the zones that have one.
     pub factions: HashMap<String, Faction>,
+    /// Characteristics of weapons and armor.
+    #[serde(default)]
+    pub item_stats: Vec<ItemStats>,
     /// Category (class, subclass) of the items `Item` lists but `ItemSparse` lacks: the
     /// hotfixed ones, named elsewhere (Wowhead).
     pub unnamed_categories: HashMap<i64, (i64, i64)>,
@@ -116,6 +120,8 @@ pub struct GameData {
     pub maps: Vec<GameMap>,
     /// Zone name (`map::name_key`) → faction, for the zones that have one.
     pub factions: HashMap<String, Faction>,
+    /// item → characteristics, for weapons and armor.
+    pub item_stats: HashMap<i64, ItemStats>,
 }
 
 impl Tables {
@@ -168,6 +174,11 @@ impl GameData {
             categories: tables.categories,
             maps: tables.maps,
             factions: tables.factions,
+            item_stats: tables
+                .item_stats
+                .into_iter()
+                .map(|s| (s.item_id, s))
+                .collect(),
             ..Self::default()
         };
         for (index, recipe) in data.recipes.iter().enumerate() {

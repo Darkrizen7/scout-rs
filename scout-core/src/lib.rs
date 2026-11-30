@@ -6,6 +6,7 @@ pub mod crafting;
 pub mod credits;
 pub mod drops;
 pub mod gamedata;
+pub mod item_stats;
 pub mod map;
 pub mod merge;
 pub mod money;
