@@ -24,11 +24,12 @@ without updating it.
   workflow refusal.
 - Reading: `task show KEY` (description, fields, blockers, relations, comments),
   `task list --project APP --status todo`, `agent mine`, `agent next [--project APP]` (chosen + next ones + skipped
-  with the reason).
+  with the reason). Resuming a session (after a cut or a compaction): `agent resume [KEY]` gives the state
+  (status, branch, run, last report) and the next step; do not re-derive it.
 - Ticket cycle: `agent claim KEY` (reserves, returns the whole context in one call: do not re-read the ticket
-  afterwards) → `agent start KEY` (In progress, returns `started_at`) → `agent report KEY --file - --usage-since
-  <started_at>` → `agent complete KEY` (Done), `agent complete KEY --review` (In review, to the human) or
-  `agent request-validation KEY --title … --file -` (human validation). `agent release KEY --reason …` gives back a ticket that cannot be handled.
+  afterwards) → `agent start KEY` (In progress, returns `started_at`) → `agent finish KEY --file -
+  --usage-since <started_at>` (report + Done), `agent finish KEY --review --file - …` (report + In review, to the
+  human) or `agent request-validation KEY --title … --file -` (human validation). `agent release KEY --reason …` gives back a ticket that cannot be handled.
 - Create: `task create --project APP --label Feature|Fix --title … --description-file -` (the key is assigned);
   link: `task relate KEY --blocks|--blocked-by|--relates KEY2`. Branch: `agent branch KEY`.
 
@@ -80,12 +81,13 @@ unformatted repository rewrites dozens of files out of scope).
   review traced as `gh pr comment` (diff vs spec, checks); merge only if CLAUDE.md entrusts it
   to Claude. Never `--force`. No commit by the subagent.
 - If CLAUDE.md forbids commits by Claude: leave the changes uncommitted, summarize them in the
-  report, and finish with `agent complete KEY --review` (the human reviews and commits).
-- Summary and tokens in one call: `agent report KEY --file - --usage-since <started_at>` (text: what was done, how to
+  report, and finish with `agent finish KEY --review` (the human reviews and commits).
+- Summary, tokens and completion in one call: `agent finish KEY --file - --usage-since <started_at>` (text: what was done, how to
   test, limits, PR link if there is one; the CLI adds the token and quota lines, the per-subagent detail,
   and adds up `AI Tokens`, `AI Usage 5h %`, `AI Usage 7d %`). Fix after review: additional
-  report, it adds up.
-- No human validation needed: `agent complete KEY` (Done), or `--review` as above.
+  `agent report KEY …`, it adds up. If completing fails after the report, rerun the `agent complete … --no-usage`
+  the error gives.
+- No human validation needed: `agent finish KEY` (Done), or `--review` as above.
 - Human validation needed (UI, rendering, real usage, decision): first prepare the test environment (build,
   server restarted, per CLAUDE.md), then `agent request-validation KEY --title "…" --file -` with the precise
   steps, the environment and the expected result (never "check that everything works"): comment on the ticket
@@ -107,4 +109,4 @@ Per ticket: branch, PR link (or uncommitted modified files), what is done, valid
 - The saving comes from the explore / modify / compile loop on a cheaper model.
 - The quota (5 h / 7 d) covers the whole account: the per-ticket gap is approximate. A missing metric stays empty.
 - Nobody sees the rendering: human validation of the UI remains essential.
-<!-- pman init: 5bd86e769c7db27a -->
+<!-- pman init: 7cf96f5bb2d171e1 -->
