@@ -28,49 +28,19 @@ l'HdV dans le temps, tous les objets du jeu, toutes les recettes, butin par zone
 - pman workspace: `wow` (`PMAN_WORKSPACE`, set by `.claude/settings.json`); server http://127.0.0.1:8090.
 - Projects: `APP`, `SERVER`, `ADDON`, `OUTILS`.
 - Ticket link: http://127.0.0.1:8090/wow/projects/APP/issues/APP-42
-- Workflow: skill `/pman` (`.claude/skills/pman/`) and agent `dev` (`.claude/agents/dev.md`), installed by `pman init`; CLI: `pman --help`.
+- Workflow: skill `/pman` (`.claude/skills/pman/`) and agents `dev` (`.claude/agents/dev.md`) and `reviewer` (`.claude/agents/reviewer.md`), installed by `pman init`; CLI: `pman --help`.
 <!-- pman init: end -->
 
-- Source de vérité des tâches : **pman** (http://127.0.0.1:8090, dépôt `~/dev/outils/pman`, `docker compose`),
-  lu et écrit avec le CLI global `pman` (README de `crates/pman-cli` ; `--json` pour les sorties à analyser).
-- **Workspace `wow`** : `PMAN_WORKSPACE=wow` est posé par `.claude/settings.json` (`env`) ; s'il manque (session
-  ouverte ailleurs), préfixer chaque commande : `PMAN_WORKSPACE=wow pman …`. Projets : `APP` (crate `app`),
-  `SERVER` (`scout-server`), `ADDON` (dépôt `../scout-addon`), `OUTILS` (skills, CLAUDE.md, outillage du dépôt).
-  Clés `APP-42`, attribuées par `task create`. Lien d'un ticket : `http://127.0.0.1:8090/wow/projects/APP/issues/APP-42`.
-  OpenProject et Plane ne sont plus tenus.
-- Comptes : Claude agit **uniquement** avec le bot `claude` (jeton dans le keyring, jamais affiché) ; l'utilisateur
-  est `arthur` (`human` dans `~/.config/pman/config.toml`). Label **Feature** (nouveauté, évolution) ou **Fix**
-  (correction), posé à la création ; label **Validation** = anciens tickets de vérification confiée à l'utilisateur (plus créés).
-- États : Backlog → Todo → In progress → In review → Done (ou Cancelled) ; noms CLI `backlog`, `todo`,
-  `in_progress`, `in_review`, `done`, `cancelled`. Un ticket en Todo est prenable ; l'utilisateur choisit toujours
-  lequel traiter (argument de `/pman`, sinon liste proposée).
-- Prenable (calculé par `pman agent next`) : Todo, pas assigné à quelqu'un d'autre, pas de label Validation,
-  bloquants fermés. Réserver (`agent claim`, assigne à `claude`) ≠ démarrer (`agent start`, In progress).
-- Une branche par ticket depuis `master`, nommée avec la clé (`APP-42-description-courte`, `agent branch`), et la
-  clé en tête du sujet des commits (`APP-42 : …`). Un ticket à la fois (pas de parallèle).
-- À la fin, sans attendre de demande : commit(s) sur la branche, `git push -u origin <branche>`, PR vers `master`
-  (`gh pr create`, titre `APP-42 : …`), relecture tracée en commentaire de PR, fusion par Claude (voir « Commits »),
-  synthèse + relevé de tokens (`agent report --usage-since`, remplit `AI Tokens`, `AI Usage 5h %`, `AI Usage 7d %`),
-  puis « Done » (`agent complete`) ou, s'il faut un test humain (UI…), `agent request-validation` : commentaire
-  qui mentionne l'utilisateur avec les étapes précises, ticket en « In review » assigné à lui (pas de ticket
-  séparé) ; il accepte en passant le ticket en Done, refuse en le remettant en Todo avec sa remarque ; **et message
-  explicite dans la conversation** (pourquoi, quoi, comment, résultat attendu, lien).
-- Travail découvert en route : nouveau ticket (avec relation si pertinent), pas d'élargissement du périmètre.
-- Blocage ou ambiguïté : commenter le ticket avec la question précise, `agent release`, ticket suivant.
-- `/pman` (`.claude/skills/pman/`) : choix, délégation du code à l'agent `dev`
-  (`.claude/agents/dev.md`, Haiku ou Sonnet), relecture du diff par Claude. Seuls Claude et l'utilisateur
-  touchent à pman, jamais le sous-agent. La skill est générique (installée par `pman init`, ne pas l'éditer) ;
-  ce qui est propre à scout-rs est ici :
-  - Relecture : relancer clippy et les tests, plus le test de plantage `target/debug` si l'UI a changé.
-    Haiku décroche vite sur egui : préférer Sonnet pour l'UI.
-  - PR : corps = résumé, comment tester, `pman : APP-31 (<lien du ticket>)` ; relecture tracée en `gh pr comment`
-    (GitHub refuse l'approbation de sa propre PR : ce commentaire en tient lieu). Pas de CI GitHub sur les PR (trop lente) :
-    `pman agent check KEY` (`.pman/checks.toml` : fmt, clippy `-D warnings`, tests, tout le workspace) sur la
-    branche avant la PR, échec = corriger, jamais fusionner ; puis clippy et tests sur le résultat fusionné. Fusion par Claude (« Commits »), message `Fusion de la PR #N : <titre>`.
-  - L'agent `dev` est générique lui aussi (installé par `pman init`) : il lit ses vérifications et ses interdits
-    dans ce fichier (« Commandes », « Données », « Architecture »).
-- Statuts fixes ; labels et champs `AI …` par projet (`pman project show APP`, `project setup-agent APP`).
-  Administration (utilisateurs, jetons) : `docker compose exec pman pman-server admin …` dans `~/dev/outils/pman`.
+- Source de vérité des tâches : **pman** (dépôt `~/dev/outils/pman`, `docker compose`). Projets : `APP` (crate
+  `app`), `SERVER` (`scout-server`), `ADDON` (dépôt `../scout-addon`), `OUTILS` (skills, CLAUDE.md, outillage du
+  dépôt). OpenProject et Plane ne sont plus tenus.
+- Claude agit **uniquement** avec le bot `claude` ; l'utilisateur est `arthur`. Label **Feature** ou **Fix** à la
+  création. Clé en tête du sujet des commits (`APP-42 : …`), un ticket à la fois. Livraison : voir « Delivery ».
+- Propre à scout-rs, en plus de la skill `/pman` (générique, ne pas l'éditer) :
+  - Relecture : `pman agent check KEY`, plus le test de plantage `target/debug` si l'UI a changé. Haiku décroche
+    vite sur egui : préférer Sonnet pour l'UI.
+  - L'agent `dev` lit ses vérifications et ses interdits dans ce fichier (« Commandes », « Données », « Architecture »).
+- Administration (utilisateurs, jetons) : `docker compose exec pman pman-server admin …` dans `~/dev/outils/pman`.
 
 ## Commandes (sortie silencieuse : n'afficher que les erreurs)
 - Vérifier : `cargo clippy -q --workspace --all-targets --message-format short` : **zéro avertissement** avant
@@ -139,7 +109,7 @@ touche ni disque ni base ni réseau » : `app` n'a ni `sqlx` ni `ureq` dans ses 
 
 ## Commits
 - Sujet en français, phrase courte avec majuscule, corps qui explique le pourquoi. Branche `master`,
-  ou la branche du ticket (voir « Tickets (pman) »).
+  ou la branche du ticket (voir « Delivery »).
   Hors tickets, commit et push **seulement à la demande** ; sur une branche de ticket, Claude commite,
   pousse, ouvre la PR et la fusionne lui-même : fusion par Claude : `git merge --no-ff` de la branche dans `master` en local (commit de fusion daté hors
   plage, `GIT_AUTHOR_DATE` et `GIT_COMMITTER_DATE`), clippy et tests sur le résultat, puis `git push origin master` (le seul
@@ -163,3 +133,14 @@ touche ni disque ni base ni réseau » : `app` n'a ni `sqlx` ni `ureq` dans ses 
 - Addon : sa propre Action publie `Scout.zip` (+ `.sha256`) à chaque tag de `scout-addon` ; l'outil l'installe ou
   le met à jour (`ADDON_ARCHIVE`), jamais par-dessus un lien symbolique ou un clone git (installation de dev).
 - Poser la version : `git tag -a vX.Y.Z -m "Version X.Y.Z" && git push origin vX.Y.Z`.
+
+## Delivery
+
+<!-- Added by `pman init`, never rewritten. The /pman skill has no default: it stops and asks while this rule says TODO. -->
+- Delivery: une branche par ticket depuis `master` (`agent start KEY --branch`). Pas de CI GitHub sur les PR (trop
+  lente) : `pman agent check KEY` sur la branche, échec = corriger, jamais fusionner. Puis commit(s),
+  `git push -u origin <branche>`, PR vers `master` (`gh pr create`, titre `APP-42 : …`), relecture tracée en
+  `gh pr comment` (GitHub refuse l'approbation de sa propre PR), fusion par Claude selon « Commits » (`--no-ff` en
+  local, dates hors plage, checks relancés sur le résultat, branche supprimée). Rendu ou usage à juger :
+  `agent request-validation`.
+- Checks: `.pman/checks.toml` (run by `pman agent check KEY` and `pman checks run`).
