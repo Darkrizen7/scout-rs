@@ -28,3 +28,9 @@ pub use market::{ItemSummary, Snapshot};
 pub use records::{ItemName, Row, SCOUT, VendorPrice};
 pub use theme::Theme;
 pub use vendor::{VendorData, VendorOffer};
+
+#[allow(dead_code)]
+fn ci_red_probe() -> bool {
+    let v: Vec<u8> = Vec::new();
+    v.len() == 0
+}
