@@ -105,7 +105,7 @@ impl Setup {
             Step::House => self.house(ui, state, worker),
             Step::GameData => steps::game_data(ui, state, worker),
             Step::Prices => steps::prices(ui, state, worker),
-            Step::Done => steps::done(ui),
+            Step::Done => steps::done(ui, state, worker),
         }
         ui.add_space(16.0);
         self.buttons(ui, state, worker)

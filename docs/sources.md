@@ -17,6 +17,11 @@ lu par Rust pour les chemins Unicode sous Windows). Ci-dessous, `lua x.lua a b` 
   stock limité ; prioritaire) et `ScoutDB.vendor` (anciens relevés sans PNJ). La liste de composants vendus sans limite
   (lignes `foreverguide`) ne vient plus que du paquet de référence du serveur. `BuyPrice` du client existe pour **tous**
   les objets : ne jamais s'en servir pour dire « vendu par un PNJ ». Revente au marchand = `SellPrice`.
+- **Butin des joueurs** : envoi `POST /v1/loot` (`price_server::upload_loot`) après chaque import réussi, si le partage est actif
+  (réglage, vrai par défaut) et si l'empreinte du contenu (`LootUpload::fingerprint`) a changé : ids et compteurs seulement,
+  jamais de nom ni de zone ; un échec est silencieux (statut) et retenté à l'import suivant. `DELETE /v1/loot/{install}` : bouton
+  « Retirer ma contribution ». Au démarrage, `GET /v1/loot/observed` (CSV, `parse_community_csv` : en-tête vérifié, ligne
+  mal formée sautée) remplit `loot_community`. Contrat côté serveur : `docs/serveur.md` § 3.4 bis. Page `/privacy` liée des réglages.
 - **Butin** :
   - Paquet de référence : le butin de monstres, coffres et quêtes (chances, PNJ, noms français) vient du paquet
     téléchargé du serveur (`docs/donnees.md`), **figé** : il dérive de Forever Guide (GPL), mais l'outil ne lit plus cet addon

@@ -17,9 +17,12 @@
   recherche par nom **ou par objet lâché**, masquer élites / rares / boss, tri par niveau, valeur estimée par kill
   ou **valeur ÷ niveau** (clic : un sens, l'autre, puis ordre d'origine). Une ligne = nom, niveau avec icône
   élite / rare, icône dépeçable, prix. Butin du monstre choisi (butin, dépeçage, vol à la tire : chance Forever Guide, chance
-  réelle, prix : HdV après commission, ou prix marchand seul pour les objets gris et ceux qui se vendent moins d'une fois par jour (`SELLS_PER_DAY`, ventes du serveur de la maison affichée : `scout_core::sales`, estimées comptées pour moitié, connues à partir de 2 jours) ; tant que les ventes sont inconnues, aussi l'équipement et les divers hors recettes et les offres isolées (moins de 5 en vente et plus de 20 × le marchand), le prix HdV écarté restant affiché en gris). Zone d'un monstre = son donjon, sinon sa zone Forever Guide ; un monstre que seul Scout connaît va
+  réelle, taux des joueurs (colonne « Joueurs », vide sous 20 kills ; bulle « N kills, M joueurs »), prix : HdV après commission, ou prix marchand seul pour les objets gris et ceux qui se vendent moins d'une fois par jour (`SELLS_PER_DAY`, ventes du serveur de la maison affichée : `scout_core::sales`, estimées comptées pour moitié, connues à partir de 2 jours) ; tant que les ventes sont inconnues, aussi l'équipement et les divers hors recettes et les offres isolées (moins de 5 en vente et plus de 20 × le marchand), le prix HdV écarté restant affiché en gris). Zone d'un monstre = son donjon, sinon sa zone Forever Guide ; un monstre que seul Scout connaît va
   dans la zone où il a été fouillé. L'île de Zéphras (Forever) n'est ni dans Forever Guide ni sur un continent :
   rien sur la carte, son butin ne viendra que de Scout.
+- **Choix du taux** (`NpcDrop::best_chance`, tri et valeur par kill) : taux des joueurs s'ils ont au moins 100 kills et pas moins que
+  les tiens, sinon le tien à partir de 20 kills, sinon Forever Guide, sinon le taux observé du plus gros échantillon. Réglage « Partager
+  mon butin (anonyme) » (réglages et fin de l'assistant) et « Retirer ma contribution ».
 - **Positions cliquables** (fiche objet : Butin et PNJ ; module Butin) : copient `/way #<UiMap> x y Nom` (syntaxe
   TomTom ; l'addon Scout fournit `/way` quand TomTom est absent) à coller dans le chat du jeu. L'outil ne fait que
   remplir le presse-papiers : c'est le joueur qui colle. Forever Guide ne donne qu'un point par monstre (pas toutes

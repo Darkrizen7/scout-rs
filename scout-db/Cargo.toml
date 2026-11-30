@@ -11,6 +11,7 @@ sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio
 
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["macros", "rt"] }
+serde_json = "1.0.154"
 
 [lints]
 workspace = true

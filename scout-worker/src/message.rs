@@ -61,6 +61,10 @@ pub enum Command {
     LoadServerHouses,
     /// Latest prices of every item from the price server now, however old they are.
     SyncPrices,
+    /// Shares (or stops sharing) the loot recorded by Scout; nothing already sent is removed.
+    SetShareLoot(bool),
+    /// Deletes this installation's contribution from the server and starts over with a new id.
+    RemoveLootContribution,
 }
 
 /// Long tasks, each on its own thread: several can run at once, but not the same one twice.
@@ -122,4 +126,6 @@ pub enum Event {
     Quit,
     /// The price server's regions and the houses of the chosen region, or why they could not be read.
     ServerHouses(Result<ServerChoice, String>),
+    /// The other players' loot totals were downloaded and stored: zone loot has to be read again.
+    CommunityLoot,
 }

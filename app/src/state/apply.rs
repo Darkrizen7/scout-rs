@@ -56,6 +56,11 @@ impl State {
                 self.zone_loot.clear();
                 self.zone_asked.clear();
             }
+            Event::CommunityLoot => {
+                // The players' totals changed: the zones asked again (shown at once from the new data).
+                self.zone_loot.clear();
+                self.zone_asked.clear();
+            }
             Event::Sales(sales) => {
                 self.sales = sales;
                 self.revision += 1;

@@ -10,6 +10,7 @@
 
 mod addon_history;
 mod prices;
+mod share;
 mod tasks;
 mod update;
 
@@ -43,6 +44,8 @@ struct Shared {
     /// Long tasks running: a second click on the same one is ignored.
     running: Arc<Mutex<HashSet<Task>>>,
     send: Sink,
+    /// Held during a loot upload or removal: they never overlap (a late upload would undo the removal).
+    share_lock: Arc<Mutex<()>>,
     /// This executable, found before an update replaces it (Linux then names it "… (deleted)").
     exe: Option<PathBuf>,
 }
@@ -191,10 +194,12 @@ pub(crate) fn run(commands: Receiver<Command>, send: Sink) {
         db,
         config: Arc::new(Mutex::new(config)),
         running: Arc::default(),
+        share_lock: Arc::default(),
         send,
         exe: std::env::current_exe().ok(),
     };
     prices::start(&shared);
+    share::start_download(&shared);
     addon_history::start(&shared, false);
     if first_start {
         shared.spawn(Task::GameData, |runtime, shared| {
@@ -229,7 +234,10 @@ fn handle(command: Command, shared: &Shared) -> Result<()> {
             let mut config = shared.config();
             config.last_import = Some(chrono::Utc::now().timestamp());
             (shared.send)(Event::Config(config.clone()));
-            config.save()
+            let saved = config.save();
+            drop(config);
+            share::start_upload(shared);
+            saved
         }),
         Command::UpdateGameData => shared.spawn(Task::GameData, |runtime, shared| {
             tasks::update_all(
@@ -340,6 +348,8 @@ fn handle(command: Command, shared: &Shared) -> Result<()> {
         Command::SyncPrices => shared.spawn(Task::Prices, |runtime, shared| {
             prices::sync_latest(runtime, shared, true)
         }),
+        Command::SetShareLoot(share) => share::set_share(shared, share)?,
+        Command::RemoveLootContribution => share::start_remove(shared),
         Command::Restart => {
             let exe = shared
                 .exe
