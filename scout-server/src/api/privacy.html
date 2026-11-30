@@ -16,8 +16,21 @@
 scout-rs. Il est gratuit, sans publicité, ouvert à tous, sans compte.</p>
 
 <h2>Données des joueurs</h2>
-<p>Aucune. Le service ne lit que les hôtels des ventes, par l'API Battle.net : les enchères n'y indiquent
-pas leur vendeur. Il ne demande ni connexion ni compte Battle.net et ne lit aucun personnage.</p>
+<p>Aucune, hors le butin partagé décrit plus bas, que l'outil n'envoie que si tu le lui demandes. Le service
+ne lit que les hôtels des ventes, par l'API Battle.net : les enchères n'y indiquent pas leur vendeur. Il ne
+demande ni connexion ni compte Battle.net et ne lit aucun personnage.</p>
+
+<h2>Butin partagé</h2>
+<ul>
+  <li><strong>Reçu</strong> : des compteurs par créature et par objet (nombre de créatures tuées, d'objets
+      obtenus, quantités) et un identifiant d'installation aléatoire. Cet identifiant n'a aucun lien avec ton
+      compte Battle.net ni avec ton personnage ; l'adresse IP n'est pas gardée.</li>
+  <li><strong>Gardé</strong> : ces compteurs et l'identifiant, jusqu'à leur suppression.</li>
+  <li><strong>Publié</strong> : seulement les sommes sur tous les participants, jamais la contribution d'un
+      seul.</li>
+  <li><strong>Suppression</strong> : <code>DELETE /v1/loot/{identifiant}</code>, ou le bouton prévu dans
+      l'appli ; tes compteurs disparaissent des sommes au prochain calcul (au plus 10 minutes).</li>
+</ul>
 
 <h2>Données conservées</h2>
 <p>Les listes d'enchères telles que l'API les renvoie (objet, prix, quantité, durée restante) et les prix

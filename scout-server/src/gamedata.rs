@@ -120,6 +120,15 @@ impl GameStore {
         )
     }
 
+    /// Ids of the items of the newest package (empty when none is built).
+    pub fn item_ids(&self) -> Result<HashSet<i64>> {
+        let Some(manifest) = self.latest(GAME_FORMAT) else {
+            return Ok(HashSet::new());
+        };
+        let package = self.read_package(&manifest)?;
+        Ok(package.tables.items.iter().map(|i| i.id).collect())
+    }
+
     /// The newest package, decoded.
     fn read_package(&self, manifest: &Manifest) -> Result<Package> {
         let path = self

@@ -9,7 +9,7 @@ pub struct Source {
     pub what: &'static str,
 }
 
-pub const SOURCES: [Source; 6] = [
+pub const SOURCES: [Source; 7] = [
     Source {
         name: "wago.tools",
         url: Some("https://wago.tools"),
@@ -38,6 +38,12 @@ pub const SOURCES: [Source; 6] = [
         name: "OpenMap",
         url: Some("https://github.com/openmap-world/openmap"),
         what: "Addon : contours des zones de la carte (lus dans le dossier de l'addon, jamais copiés).",
+    },
+    Source {
+        name: "Joueurs de Scout",
+        url: None,
+        what: "Butin observé en jeu, mis en commun anonymement par les installations de l'outil \
+         (seules les sommes sont publiées).",
     },
     Source {
         name: "Inter",

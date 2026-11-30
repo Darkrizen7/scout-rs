@@ -7,6 +7,11 @@ use crate::aggregate::ItemPrices;
 use crate::db::NewSnapshot;
 
 async fn api(minute_burst: u32, hour_burst: u32) -> Router {
+    build(minute_burst, hour_burst).await.0
+}
+
+/// The router and the loot store behind it (to force a recomputation).
+pub(super) async fn build(minute_burst: u32, hour_burst: u32) -> (Router, Arc<crate::loot::Loot>) {
     let db = Db::memory().await.unwrap();
     db.upsert_house(114, "Hôtel des ventes de la Horde", 50)
         .await
@@ -45,26 +50,29 @@ async fn api(minute_burst: u32, hour_burst: u32) -> Router {
         db.insert_snapshot(&snapshot, &rows, sales).await.unwrap();
     }
     let storage = Arc::new(Storage::new(&std::env::temp_dir(), 3));
-    let empty = Region {
-        db: Db::memory().await.unwrap(),
+    let region = |db| Region {
+        db,
         storage: storage.clone(),
     };
-    let regions = BTreeMap::from([
-        ("eu".to_owned(), Region { db, storage }),
-        ("us".to_owned(), empty),
-    ]);
+    let us = region(Db::memory().await.unwrap());
+    let regions = BTreeMap::from([("eu".to_owned(), region(db)), ("us".to_owned(), us)]);
     // One folder per router: tests run side by side.
     static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("scout-api-{}-{n}", std::process::id()));
     let gamedata = Arc::new(crate::gamedata::tests::store_with_package(&dir, 1000));
-    router(Arc::new(Api {
+    let loot = crate::loot::LootDb::memory().await.unwrap();
+    let loot = Arc::new(crate::loot::Loot::new(loot));
+    let router = router(Arc::new(Api {
         regions,
         gamedata,
         by_minute: Limiter::new(minute_burst, 60),
         by_hour: Limiter::new(hour_burst, 60),
         trusted: vec!["192.0.2.9".to_owned()],
-    }))
+        loot: loot.clone(),
+        loot_limit: Limiter::new(3, 6),
+    }));
+    (router, loot)
 }
 
 async fn get(app: &Router, uri: &str) -> (StatusCode, Response) {
