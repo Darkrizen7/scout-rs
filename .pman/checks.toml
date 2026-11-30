@@ -1,0 +1,14 @@
+# Checks run by `pman agent check`, the CI and the pre-commit hook, in this order.
+# Format: see docs/CHECKS.md. `pman init` never overwrites this file.
+
+[[check]]
+name = "fmt"
+run = "cargo fmt --all --check"
+
+[[check]]
+name = "clippy"
+run = "cargo clippy -q --workspace --all-targets --message-format short -- -D warnings"
+
+[[check]]
+name = "test"
+run = "cargo test -q --workspace"
