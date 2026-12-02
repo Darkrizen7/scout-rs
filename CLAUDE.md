@@ -11,6 +11,7 @@ l'HdV dans le temps, tous les objets du jeu, toutes les recettes, butin par zone
 - `docs/architecture.md` : rôle détaillé de chaque crate et de ses modules.
 
 ## Façon de travailler
+- Answer concisely.
 - Claude écrit le code ; l'utilisateur relit et teste. Réponses en français, tutoiement.
 - Exigences : Rust idiomatique, sobriété CPU/RAM (pas de rendu continu), séparation des responsabilités,
   fichiers courts (< ~300 lignes hors tests ; découper au-delà, ex. `impl Items` réparti dans `items/{rows,sidebar}.rs`).
