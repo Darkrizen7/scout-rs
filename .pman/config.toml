@@ -1,0 +1,32 @@
+# Repository settings of pman. Format: see docs/CONFIG.md. `pman init` never overwrites this file.
+
+[worktree]
+# Where the ticket worktrees are created, relative to the repository root; {repo} is its directory name.
+dir = "../{repo}.wt"
+# Branch each ticket branch starts from (detected).
+base = "master"
+# Commands run with `sh -c` at the root of each new worktree, in order.
+setup = []
+# Untracked files copied from the repository into each new worktree (paths relative to the root).
+copy = []
+
+[runner]
+# Runs of a ticket before its batch item fails; each retry uses a stronger model (haiku, sonnet, opus).
+# A run also stops after 3 failed checks (not configurable).
+max_attempts = 2
+
+[verify]
+# `human` or `auto`: mode of the batches created without `--verify`.
+mode = "human"
+
+# Version of a batch to try before validating it (`pman batch try`): nothing detected, fill in.
+# [preview]
+# setup = []                      # commands run before `start`
+# start = "<command serving it>"
+# stop = "<command stopping it>"   # only if `start` leaves something running
+# url = "http://127.0.0.1:<port>"  # waited for, then opened; must be a free port
+# prepare = "auto"                # or "manual"
+
+[agent]
+# Budget, in estimated tokens, of the fixed context of an agent session (`pman context --check`).
+context_budget = 6000

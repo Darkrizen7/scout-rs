@@ -29,7 +29,7 @@ l'HdV dans le temps, tous les objets du jeu, toutes les recettes, butin par zone
 - pman workspace: `wow` (`PMAN_WORKSPACE`, set by `.claude/settings.json`); server http://127.0.0.1:8090.
 - Projects: `APP`, `SERVER`, `ADDON`, `OUTILS`.
 - Ticket link: http://127.0.0.1:8090/wow/projects/APP/issues/APP-42
-- Workflow: skill `/pman` (`.claude/skills/pman/`) and agents `dev` (`.claude/agents/dev.md`) and `reviewer` (`.claude/agents/reviewer.md`), installed by `pman init`; CLI: `pman --help`.
+- Workflow: skills `/pman` (start a ticket) and `/pman-assist` (plan tickets and batches), installed by `pman init`; CLI: `pman --help`.
 <!-- pman init: end -->
 
 - Source de vérité des tâches : **pman** (dépôt `~/dev/outils/pman`, `docker compose`). Projets : `APP` (crate
@@ -146,3 +146,5 @@ touche ni disque ni base ni réseau » : `app` n'a ni `sqlx` ni `ureq` dans ses 
   local, dates hors plage, checks relancés sur le résultat, branche supprimée). Rendu ou usage à juger :
   `agent request-validation`.
 - Checks: `.pman/checks.toml` (run by `pman agent check KEY` and `pman checks run`).
+
+Answer concisely.
