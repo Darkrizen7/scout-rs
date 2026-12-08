@@ -2,6 +2,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use scout_core::GAME_FORMAT;
+use sqlx::sqlite::SqliteConnectOptions;
+use sqlx::{Connection, SqliteConnection};
 
 use super::super::Db;
 
@@ -50,6 +52,87 @@ async fn filled(path: &Path, updated: i64, item: &str) -> Result<Db> {
 async fn count(db: &Db, sql: &'static str) -> Result<i64> {
     let (n,): (i64,) = sqlx::query_as(sql).fetch_one(&db.pool).await?;
     Ok(n)
+}
+
+#[tokio::test]
+async fn exports_only_reference_tables() -> Result<()> {
+    let dir = temp_dir("export")?;
+    let (source_path, package) = (dir.join("source.db"), dir.join("package.db"));
+    let source = filled(&source_path, 200, "Lin").await?;
+    sqlx::raw_sql(
+        "INSERT INTO drop_names (kind, id, name) VALUES ('quest', 4, 'Les sangliers');
+         INSERT INTO items (item_id, name) VALUES (2, NULL), (3, '');",
+    )
+    .execute(&source.pool)
+    .await?;
+    source.close().await;
+    Db::export_loot_vendors(&source_path, &package).await?;
+
+    // Opened raw: `Db::open` would create the personal tables in the package.
+    let options = SqliteConnectOptions::new().filename(&package);
+    let mut conn = SqliteConnection::connect_with(&options).await?;
+    let tables: Vec<String> =
+        sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+            .fetch_all(&mut conn)
+            .await?;
+    assert_eq!(
+        tables,
+        [
+            "drop_meta",
+            "drop_names",
+            "drop_npcs",
+            "drop_sources",
+            "items",
+            "vendor_prices"
+        ]
+    );
+    let drop: (i64, String, i64, f64) =
+        sqlx::query_as("SELECT item_id, kind, source_id, chance FROM drop_sources")
+            .fetch_one(&mut conn)
+            .await?;
+    assert_eq!(drop, (1, "npc".into(), 3100, 12.5));
+    let npc: (i64, String, String) = sqlx::query_as("SELECT npc_id, name, zone FROM drop_npcs")
+        .fetch_one(&mut conn)
+        .await?;
+    assert_eq!(
+        npc,
+        (3100, "Ancien sanglier tacheté".into(), "Durotar".into())
+    );
+    let name: (String, i64, String) = sqlx::query_as("SELECT kind, id, name FROM drop_names")
+        .fetch_one(&mut conn)
+        .await?;
+    assert_eq!(name, ("quest".into(), 4, "Les sangliers".into()));
+    let updated: String = sqlx::query_scalar("SELECT value FROM drop_meta WHERE key = 'updated'")
+        .fetch_one(&mut conn)
+        .await?;
+    assert_eq!(updated, "200");
+    let vendor: (i64, i64, f64) =
+        sqlx::query_as("SELECT item_id, npc_id, price FROM vendor_prices")
+            .fetch_one(&mut conn)
+            .await?;
+    assert_eq!(vendor, (1, 7, 40.0));
+    // Unnamed items stay out.
+    let items: Vec<(i64, String)> = sqlx::query_as("SELECT item_id, name FROM items")
+        .fetch_all(&mut conn)
+        .await?;
+    assert_eq!(items, [(1, "Lin".to_string())]);
+    conn.close().await?;
+
+    // An existing file is never overwritten, and a database without loot makes no package.
+    assert!(
+        Db::export_loot_vendors(&source_path, &package)
+            .await
+            .is_err()
+    );
+    let empty = dir.join("empty.db");
+    Db::open(&empty).await?.close().await;
+    assert!(
+        Db::export_loot_vendors(&empty, &dir.join("none.db"))
+            .await
+            .is_err()
+    );
+    std::fs::remove_dir_all(&dir)?;
+    Ok(())
 }
 
 #[tokio::test]
@@ -154,7 +237,7 @@ async fn item_names_fill_gaps_without_overwriting() -> Result<()> {
             (3, "Ajouté".into(), Some(2), cat("Arme")),
         ]
     );
-    // Nothing personal in the package.
+    // The unnamed item is not in the package.
     let package_db = Db::open(&package).await?;
     assert_eq!(count(&package_db, "SELECT COUNT(*) FROM items").await?, 3);
     package_db.close().await;

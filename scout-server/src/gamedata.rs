@@ -321,6 +321,8 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::aggregate::ItemPrices;
+    use crate::db::NewSnapshot;
     use scout_core::gamedata::Tables;
 
     /// A store holding one package of the current format, built at `updated`.
@@ -376,11 +378,44 @@ pub(crate) mod tests {
         assert_eq!(Left::Blocked.next_delay(short), short);
     }
 
-    #[tokio::test]
-    async fn priced_items_already_named_are_left_out() {
+    /// A database whose house saw these rows in one snapshot.
+    async fn seen(rows: &[ItemPrices]) -> Db {
         let db = Db::memory().await.unwrap();
-        let named = HashSet::from([1]);
-        assert!(unnamed_priced(&[db], &named).await.unwrap().is_empty());
+        let snapshot = NewSnapshot {
+            house: 114,
+            kind: "auctions",
+            fetched_at: 100,
+            last_modified: None,
+            sha256: &[0],
+            path: None,
+            raw_bytes: 0,
+            bytes: 0,
+            auctions: 0,
+        };
+        db.insert_snapshot(&snapshot, rows, &[]).await.unwrap();
+        db
+    }
+
+    #[tokio::test]
+    async fn only_unnamed_items_seen_at_an_auction_house_are_listed() {
+        let priced = |item_id| ItemPrices {
+            min_unit: Some(10),
+            quantity: 1,
+            auctions: 1,
+            ..ItemPrices::gone(item_id)
+        };
+        // 1 is named and 9, 5 and 7 are not; `gone` rows have no price but were seen all the same.
+        let dbs = [
+            seen(&[priced(1), priced(9), ItemPrices::gone(5)]).await,
+            seen(&[priced(9), priced(7), ItemPrices::gone(1)]).await,
+        ];
+        // 2 is named, 3 is not: neither was ever seen, so neither is asked for.
+        let named = HashSet::from([1, 2]);
+        assert_eq!(unnamed_priced(&dbs, &named).await.unwrap(), [5, 7, 9]);
+        assert_eq!(
+            unnamed_priced(&dbs, &HashSet::new()).await.unwrap(),
+            [1, 5, 7, 9]
+        );
     }
 
     #[test]
