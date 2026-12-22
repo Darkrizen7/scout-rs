@@ -29,9 +29,9 @@ CREATE TABLE IF NOT EXISTS raw_snapshots (
     last_seen     INTEGER NOT NULL,  -- last fetch that still returned it
     last_modified TEXT,              -- Last-Modified header, as sent by Battle.net
     sha256        BLOB    NOT NULL,  -- of the uncompressed body
-    path          TEXT,              -- relative to the data folder; NULL when not written (disk full)
+    path          TEXT,              -- relative to the data folder; NULL when not written (disk full) or purged
     raw_bytes     INTEGER NOT NULL,
-    bytes         INTEGER NOT NULL,  -- compressed size, 0 when not written
+    bytes         INTEGER NOT NULL,  -- compressed size, 0 when not written; kept once purged
     auctions      INTEGER NOT NULL,
     aggregated    INTEGER NOT NULL DEFAULT 0,  -- 1 once its rows are in prices
     sales_done    INTEGER NOT NULL DEFAULT 0,  -- 1 once compared with the version before (sales)
@@ -73,6 +73,15 @@ pub struct HouseSummary {
     pub last_update: Option<i64>,
     /// Last time Battle.net answered for it.
     pub last_check: Option<i64>,
+}
+
+/// A raw file to delete.
+#[derive(Debug, sqlx::FromRow)]
+pub struct OldRaw {
+    pub house: i64,
+    pub kind: String,
+    pub fetched_at: i64,
+    pub path: String,
 }
 
 pub struct NewSnapshot<'a> {
@@ -260,6 +269,45 @@ impl Db {
         Ok(())
     }
 
+    /// Up to `limit` raw files of snapshots fetched before `before` that nothing needs any more.
+    /// Kept: those whose prices or sales are still to compute, the newest of each listing (the
+    /// next version is compared with it), and every one of a listing that has a comparison left
+    /// to do.
+    pub async fn old_raws(&self, before: i64, limit: u32) -> Result<Vec<OldRaw>> {
+        Ok(sqlx::query_as(
+            "SELECT house, kind, fetched_at, path FROM raw_snapshots r
+             WHERE fetched_at < ? AND path IS NOT NULL AND aggregated = 1
+               AND fetched_at < (SELECT MAX(n.fetched_at) FROM raw_snapshots n
+                                 WHERE n.house = r.house AND n.kind = r.kind)
+               AND NOT EXISTS (SELECT 1 FROM raw_snapshots p
+                               WHERE p.house = r.house AND p.kind = r.kind
+                                 AND p.sales_done = 0 AND p.path IS NOT NULL)
+             LIMIT ?",
+        )
+        .bind(before)
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    /// Their files are deleted.
+    pub async fn forget_raws(&self, raws: &[OldRaw]) -> Result<()> {
+        let mut tx = self.pool.begin().await?;
+        for r in raws {
+            sqlx::query(
+                "UPDATE raw_snapshots SET path = NULL
+                 WHERE house = ? AND kind = ? AND fetched_at = ?",
+            )
+            .bind(r.house)
+            .bind(&r.kind)
+            .bind(r.fetched_at)
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
     /// When a listing last answered (new or unchanged content), for `/health`.
     pub async fn last_success(&self) -> Result<Option<i64>> {
         Ok(
@@ -267,6 +315,16 @@ impl Db {
                 .fetch_one(&self.pool)
                 .await?,
         )
+    }
+
+    #[cfg(test)]
+    pub async fn set_sales_done(&self, fetched_at: i64, done: bool) {
+        sqlx::query("UPDATE raw_snapshots SET sales_done = ? WHERE fetched_at = ?")
+            .bind(done)
+            .bind(fetched_at)
+            .execute(&self.pool)
+            .await
+            .unwrap();
     }
 
     #[cfg(test)]

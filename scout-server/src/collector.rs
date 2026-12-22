@@ -101,6 +101,11 @@ impl Collector {
             }
         }
         self.db.purge_log(now - LOG_DAYS * 86_400).await?;
+        match purge::purge_raws(&self.db, &self.storage, now).await {
+            Ok(0) => {}
+            Ok(n) => eprintln!("{} : {n} anciens relevés bruts supprimés", self.region),
+            Err(e) => eprintln!("{} : purge des relevés bruts : {e:#}", self.region),
+        }
         eprintln!(
             "{} : relevé : {} maisons, {new} nouveaux instantanés, {:.1} s",
             self.region,
@@ -199,6 +204,7 @@ impl Collector {
 }
 
 mod catch_up;
+mod purge;
 
 /// Keeps `bytes` unless it is the content of `last`, the listing's newest snapshot, again.
 pub async fn store(
