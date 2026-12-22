@@ -40,7 +40,8 @@ pub const TABLES: [&str; 24] = [
 /// WoW Forever's product on wago.tools.
 const PRODUCT: &str = "wowf";
 const LOCALE: &str = "frFR";
-const USER_AGENT: &str = "scout-rs (outil personnel, données de recettes)";
+/// ASCII only: http 1.6 refuses anything else in a header, and ureq panics.
+const USER_AGENT: &str = "scout-rs (outil personnel, donnees de recettes)";
 /// The largest table (ItemSparse) is about 6 MB.
 const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
@@ -100,6 +101,13 @@ pub fn table_csv(table: &str, build: &str) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ureq panics on a user agent that is not ASCII (http 1.6).
+    #[test]
+    fn a_request_can_be_built_with_the_user_agent() {
+        // Nothing listens there: the request must fail to connect, not panic.
+        assert!(agent().get("http://127.0.0.1:1/").call().is_err());
+    }
 
     #[test]
     fn orders_versions_numerically() {
