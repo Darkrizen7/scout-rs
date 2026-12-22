@@ -102,7 +102,7 @@ Battle.net ──► scout-server (VPS) ──HTTPS──► app (worker, source
   des unités en vente. Pas de prix max (trop bruité : annonces absurdes).
 - Au démarrage, les instantanés écrits sans leurs prix (`aggregated = 0` : avant cette table, ou interruption)
   sont relus depuis leur fichier et agrégés (30 instantanés en 0,6 s).
-- Les bruts restent la référence : on pourra recalculer `prices` si l'on change de statistiques.
+- Les bruts des 14 derniers jours restent : on peut recalculer `prices` sur cette période si l'on change de statistiques.
 - Vérifié le 2026-11-25 sur la 114 contre un scan Scout de 8 min plus ancien : 90 % de prix min identiques,
   96 % à ±5 %.
 
@@ -120,6 +120,13 @@ Battle.net ──► scout-server (VPS) ──HTTPS──► app (worker, source
 - Même transaction que `raw_snapshots`/`prices` ; les anciens instantanés (`sales_done = 0`) sont rattrapés au
   démarrage, un à la fois sous le sémaphore `heavy`. Limites : une enchère qui change d'`id` (remise en vente) compte
   comme une disparition ; un objet vendu et remis en vente entre deux relevés échappe au calcul.
+
+### 3.3 ter Purge des bruts (`collector/purge.rs`)
+
+- À la fin de chaque tour, les fichiers bruts de plus de **14 jours** (`RAW_DAYS`) sont supprimés, par lots de 500 ;
+  leur ligne `raw_snapshots` reste, avec `path = NULL`. `prices` et `sales` ne changent pas.
+- Gardés quel que soit leur âge : la dernière version de chaque liste (la suivante lui est comparée), un relevé dont
+  les prix ou les ventes restent à calculer, et toute la liste tant qu'une de ses comparaisons est en attente.
 
 ### 3.4 API exposée
 
@@ -268,7 +275,7 @@ serveur les agrège et ne publie que les sommes (jamais dans le paquet de réfé
    Blizzard, volume disque, erreurs.
 2. Agrégation, API, clé, limite de débit, `/privacy` (**faits** le 2026-11-25).
 3. Source `scout-api` dans l'appli et ses réglages (**faits** le 2026-11-25).
-4. Plus tard : choisir quoi garder des bruts (différences entre instantanés, sous-échantillonnage).
+4. Bruts gardés 14 jours, puis supprimés (**fait** le 2026-12-22, §3.3 ter).
 
 ## 5. Volume disque
 
@@ -278,9 +285,10 @@ Mesuré sur une version complète (15 maisons, 2026-11-25) : **8 Mo de bruts** (
 **1,7 Mo dans `prices`** (52 778 lignes). Si Blizzard publie une version par heure : ~190 Mo + ~40 Mo par jour,
 **~70 Go + ~15 Go par an** ; rien n'est écrit quand rien ne change.
 
-- Le disque est donc plein en ~1 an : `/health` signale « disque presque plein » sous **10 Go libres** et le
-  collecteur cesse d'écrire des bruts sous **3 Go** (les agrégats continuent). La décision sur les bruts (§4,
-  étape 4) est à prendre dans les premiers mois.
+- Mesuré le 2026-12-22 : 17 Go de bruts en 27 jours (4 régions), ~0,6 Go par jour. Gardés 14 jours, ils restent
+  autour de **9 Go** ; seules les bases (4,5 Go) continuent de grossir.
+- `/health` signale « disque presque plein » sous **10 Go libres** et le collecteur cesse d'écrire des bruts sous
+  **3 Go** (les agrégats continuent).
 
 ## Décisions
 
@@ -299,6 +307,7 @@ Mesuré sur une version complète (15 maisons, 2026-11-25) : **8 Mo de bruts** (
 | 2026-11-25 | Données du jeu (wago.tools, Wowhead) téléchargées par le serveur et servies en paquet versionné ; l'appli ne les télécharge plus elle-même ; code partagé dans la crate `scout-gamedata`. |
 | 2026-11-25 | Auctionator et Forever Guide ne sont plus importés ; leurs relevés de prix sont supprimés de `prix.db`, le butin reste celui de la base de référence. |
 | 2026-11-25 | Plus tard : estimer les ventes (une enchère qui disparaît avant expiration, `id` stable d'un relevé à l'autre). |
+| 2026-12-22 | Bruts gardés 14 jours seulement : l'appli ne les lit jamais et ils prenaient l'essentiel du disque. Remplace la décision du 2026-11-25. |
 
 ## Questions ouvertes
 
